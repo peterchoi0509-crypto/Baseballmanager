@@ -243,6 +243,7 @@ td.n{font-family:var(--num);font-size:16px}
 .cst{font-family:var(--num);font-size:14px;color:var(--ink);letter-spacing:.01em}
 .sbox{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 12px}
 .sbox b{display:block;font-family:var(--num);font-weight:500;font-size:16px;margin-top:2px}
+.tag.fa{border-color:var(--warn);color:var(--warn)}
 /* ending */
 #sEnd{padding:28px 18px 40px;gap:16px}
 .endHero{background:radial-gradient(120% 90% at 50% 0%,#163126 0%,var(--board) 75%);color:var(--ivory);border-radius:24px;padding:34px 20px;text-align:center}
@@ -384,9 +385,11 @@ function genBench(base){const b=[];
  for(let i=0;i<2;i++){const q=mkPlayer({role:'타자',ovr:base-ri(2,6),age:ri(31,35),origin:'2군',mil:'done'});q.tg='베테랑';b.push(q)}
  for(let i=0;i<2;i++){const q=mkPlayer({role:'투수',pos:'불펜',ovr:base-ri(3,8),age:ri(25,31),origin:'2군',mil:'done'});q.tg='불펜';b.push(q)}
  return b}
+function addEgg(){if(S.team!=='doosan'||(S.bench||[]).some(p=>p.egg)||S.roster.some(p=>p.egg))return;
+ const p=mkPlayer({name:'강성연',role:'투수',pos:'불펜',hand:'좌투좌타',type:'기교파',ovr:50,age:26,years:3,salary:.4,origin:'2군',mil:'done'});p.pot=50;p.egg=true;p.tg='불펜';S.bench.push(p)}
 function syncDepth(){if(S.bench&&S.bench.length)S.depth=clamp(Math.round(avg(S.bench.map(p=>p.ovr))+4),40,85)}
 function toBench(p){S.bench=S.bench||[];p.tg=p.age<=24?'유망주':p.age>=31?'베테랑':p.role==='투수'?'불펜':'백업';S.bench.push(p);
- if(S.bench.length>9){const w=[...S.bench].sort((a,b)=>a.ovr-b.ovr)[0];S.bench=S.bench.filter(x=>x!==w);S.log.push(`${w.name} 방출`)}syncDepth()}
+ if(S.bench.length>9){const w=[...S.bench].filter(x=>!x.egg).sort((a,b)=>a.ovr-b.ovr)[0];S.bench=S.bench.filter(x=>x!==w);S.log.push(`${w.name} 방출`)}syncDepth()}
 function addPlayer(p,news){
  S.roster.push(p);
  if(S.roster.filter(x=>!x.foreign&&x.mil!=='serving').length>10){
@@ -488,10 +491,10 @@ function renderSeason(){
 function offHTML(){
  const o=S.off,t=o.tasks;
  const card=(k,title,desc,req)=>{const d=t[k].done;return `<button class="task ${d?'done':''}" data-task="${k}"><span class="tk"><span class="badge ${d?'b-done':req?'b-req':'b-opt'}">${d?'완료':req?'필수':'선택'}</span><b>${title}</b></span><span class="d">${desc}</span></button>`};
- let h=`<div class="panel" style="margin-top:0"><h3>비시즌 확인할 일</h3><p class="sub">${S.perkFA?'<b class="perk">취임 선물 보유 — FA 1명 영입 보장권</b><br>':''}모기업 강력 요청: ${o.strongUsed?'이번 비시즌 사용함':'이번 비시즌 1회 남음'}</p><div class="tasks">`;
+ let h=`<div class="panel" style="margin-top:0"><h3>비시즌 확인할 일</h3><p class="sub">${S.perkFA?'<b class="perk">취임 선물 보유 — FA 1명 영입 보장권</b><br>':''}모기업 강력 요청: ${o.strongUsed?'이번 비시즌 사용함':'이번 비시즌 1회 남음'} · 외부 FA 지원: ${S.lastStrongExt&&S.season-S.lastStrongExt<3?`${S.year+3-(S.season-S.lastStrongExt)} 비시즌부터 가능`:'가능 (3년에 한 번)'}</p><div class="tasks">`;
  if(t.awards)h+=card('awards',`${S.year-1} KBO 시상식`,'MVP · 신인상 · 골든글러브 발표',true);
  if(t.mil&&(t.mil.req||!t.mil.done||t.mil.sel.length))h+=card('mil','병역 관리',t.mil.req?`${[...t.mil.sel.map(n=>n+' 대표팀 승선'),...t.mil.force.map(n=>n+' 상무 입대')].join(', ')}`:'미필 유망주의 상무 입대 시기를 정할 수 있습니다',!!t.mil.req);
- if(t.fa_in){const p=S.roster.find(x=>x.id===t.fa_in.pid)||t.fa_in.snap;h+=card('fa_in','선수 이적 — 내부 FA',`구단의 ${esc(p.name)} 선수가 FA 신청을 했습니다.`,true)}
+ for(const k of['fa_in','fa_in2'])if(t[k]){const p=S.roster.find(x=>x.id===t[k].pid)||t[k].snap;h+=card(k,`선수 이적 — 내부 FA${t.fa_in2?(k==='fa_in'?' ①':' ②'):''}`,`구단의 ${esc(p.name)} 선수가 FA 신청을 했습니다.${p.ovr?` (능력 ${p.ovr} · FA ${faGrade(p)}등급)`:''}${t.fa_in2&&!S.off.strongUsed?' — 모기업 지원은 둘 중 한 명에게만':''}`,true)}
  if(t.fa_c){const q=t.fa_c.player;h+=card('fa_c',`〈${esc(T(t.fa_c.home).name)} 핵심선수〉`,`${esc(q.name)} (${q.role} ${q.pos} · 능력 ${q.ovr} · FA ${faGrade(q)}등급) — 충성심 높음, 모구단보다 20% 더 불러야 영입${q.st?`<br><span class="cst">${S.year-1} ${statLine(q)}</span>`:''}`,false)}
  for(const k of['fa_b','fa_p'])if(t[k]){const q=t[k].player;h+=card(k,`외부 FA · ${q.role}`,`${esc(q.name)} (${q.pos} · 능력 ${q.ovr} · FA ${faGrade(q)}등급)${q.fit?' — 구단의 약점을 메울 적임자':''}${q.st?`<br><span class="cst">${S.year-1} ${statLine(q)}</span>`:''}`,false)}
  if(t.fa_out)h+=card('fa_out','FA 시장',`최대어 ${esc(t.fa_out.player.name)} 선수가 시장에 나왔습니다.`,false);
@@ -504,12 +507,12 @@ function offHTML(){
  return h;
 }
 function benchHTML(){const b=[...(S.bench||[])].sort((x,y)=>y.ovr-x.ovr),can=S.phase!=='season';
- return `<div class="plist"><p class="lbl" style="margin:14px 0 0">백업 · 2군 <span class="note">— 평균 능력이 팀 선수층(전력의 28%)이 됩니다${can?'':' · 시즌 중에는 콜업할 수 없습니다'}</span></p>${b.map(p=>`<div class="pc"><span class="nm">${esc(p.name)} <span class="tag">${p.tg||'백업'}</span>${p.mil==='pending'?'<span class="tag">미필</span>':''}</span><span class="ovr">${p.ovr}</span><span class="meta">${p.role} · ${p.pos} · ${p.type} · ${p.age}세${p.tg==='유망주'&&p.pot-p.ovr>=8?' · 성장 기대':''}</span>${can?`<button class="mini" data-up="${p.id}">1군 콜업</button>`:''}</div>`).join('')}</div>`}
+ return `<div class="plist"><p class="lbl" style="margin:14px 0 0">백업 · 2군 <span class="note">— 평균 능력이 팀 선수층(전력의 28%)이 됩니다${can?'':' · 시즌 중에는 콜업할 수 없습니다'}</span></p>${b.map(p=>`<div class="pc"><span class="nm">${esc(p.name)} <span class="tag">${p.tg||'백업'}</span>${p.mil==='pending'?'<span class="tag">미필</span>':''}</span><span class="ovr">${p.ovr}</span><span class="meta">${p.role} · ${p.pos} · ${p.hand} · ${p.type} · ${p.age}세${p.tg==='유망주'&&p.pot-p.ovr>=8?' · 성장 기대':''}</span>${can?`<button class="mini" data-up="${p.id}">1군 콜업</button>`:''}</div>`).join('')}</div>`}
 function renderRoster(){
  const c=comp(),pay=payroll(),ps=[...S.roster].filter(p=>p.mil!=='serving').sort((a,b)=>a.role.localeCompare(b.role)||b.ovr-a.ovr),sv=S.roster.filter(p=>p.mil==='serving');
  $('#pRoster').innerHTML=`<div class="sum"><div><small>타선</small><b>${Math.round(c.B)}</b></div><div><small>마운드</small><b>${Math.round(c.P)}</b></div><div><small>선수층(백업·2군)</small><b>${Math.round(S.depth)}</b></div><div><small>연봉 총액 / 캡</small><b style="${pay>CAP?'color:var(--bad)':''}">${pay}</b><small>샐러리캡 ${CAP}억</small></div></div>
- <div class="plist">${ps.map(p=>`<div class="pc"><span class="nm">${esc(p.name)} ${p.franchise?'<span class="tag fr">프랜차이즈</span>':''}${p.origin!=='기존'?`<span class="tag">${p.origin}</span>`:''}${p.foreign&&p.perf?`<span class="tag">활약 ${p.perf}</span>`:''}${p.overpaid?'<span class="tag">오버페이</span>':''}${p.grade?`<span class="tag">현장평가 ${p.grade}</span>`:''}${p.susp?'<span class="tag bad">출장 정지</span>':''}${p.mil==='pending'?'<span class="tag">미필</span>':''}${p.natTeam?'<span class="tag">국가대표</span>':''}${p.awards?`<span class="tag fr">수상 ${p.awards}회</span>`:''}</span>
- <span class="ovr">${p.hidden?'??':p.ovr}</span>${S.phase!=='season'&&!p.foreign&&!p.franchise&&p.mil!=='serving'?`<button class="mini ghost" data-down="${p.id}">2군으로</button>`:''}<span class="meta">${p.role} · ${p.pos} · ${p.hand} · ${p.type} · ${p.age}세 · 연봉 ${p.salary}억 · ${p.foreign?'1년 단위 계약':'계약 '+Math.max(0,p.years)+'년'}</span>${p.st?`<span class="sl">${S.year-1} ${statLine(p)}</span>`:''}</div>`).join('')}</div>${sv.length?`<div class="plist"><p class="lbl" style="margin:12px 0 0">상무 복무 중</p>${sv.map(p=>`<div class="pc"><span class="nm">${esc(p.name)}</span><span class="ovr">${p.ovr}</span><span class="meta">${p.role} · ${p.pos} · ${p.age}세 · ${p.ret}년차 비시즌 복귀</span></div>`).join('')}</div>`:''}
+ <div class="plist">${ps.map(p=>`<div class="pc"><span class="nm">${esc(p.name)} ${!p.foreign?(p.years<=1?`<span class="tag fa">${S.phase==='off'?'계약 만료':'올 시즌 후 FA'}</span>`:`<span class="tag">계약 ${p.years}년</span>`):''}${p.franchise?'<span class="tag fr">프랜차이즈</span>':''}${p.origin!=='기존'?`<span class="tag">${p.origin}</span>`:''}${p.foreign&&p.perf?`<span class="tag">활약 ${p.perf}</span>`:''}${p.overpaid?'<span class="tag">오버페이</span>':''}${p.grade?`<span class="tag">현장평가 ${p.grade}</span>`:''}${p.susp?'<span class="tag bad">출장 정지</span>':''}${p.mil==='pending'?'<span class="tag">미필</span>':''}${p.natTeam?'<span class="tag">국가대표</span>':''}${p.awards?`<span class="tag fr">수상 ${p.awards}회</span>`:''}</span>
+ <span class="ovr">${p.hidden?'??':p.ovr}</span>${S.phase!=='season'&&!p.foreign&&!p.franchise&&p.mil!=='serving'?`<button class="mini ghost" data-down="${p.id}">2군으로</button>`:''}<span class="meta">${p.role} · ${p.pos} · ${p.hand} · ${p.type} · ${p.age}세 · 연봉 ${p.salary}억 · ${p.foreign?'1년 단위 계약':'잔여 계약 '+Math.max(0,p.years)+'년'}</span>${p.st?`<span class="sl">${S.year-1} ${statLine(p)}</span>`:''}</div>`).join('')}</div>${sv.length?`<div class="plist"><p class="lbl" style="margin:12px 0 0">상무 복무 중</p>${sv.map(p=>`<div class="pc"><span class="nm">${esc(p.name)}</span><span class="ovr">${p.ovr}</span><span class="meta">${p.role} · ${p.pos} · ${p.age}세 · ${p.ret}년차 비시즌 복귀</span></div>`).join('')}</div>`:''}
  ${benchHTML()}<p class="note" style="margin-top:10px">주요 국내 선수는 최대 10명, 외국인 선수 2명은 별도(샐러리캡 제외, 연봉은 재정에서 지급). 신인·FA·트레이드로 들어온 선수가 이곳에 추가됩니다. ?? 는 시즌이 끝나야 드러나는 트레이드 선수 능력치입니다.</p>`;
 }
 $('#pRoster').addEventListener('click',e=>{const u=e.target.closest('[data-up]'),d=e.target.closest('[data-down]');if(!S||S.phase==='season')return;
@@ -520,7 +523,7 @@ function renderRecord(){
  $('#pRecord').innerHTML=`<div class="sum"><div><small>통산 성적</small><b>${c.w}-${c.l}</b><small>승률 ${g?(c.w/g).toFixed(3):'-'}</small></div><div><small>한국시리즈 우승</small><b>${c.titles}</b></div><div><small>가을야구</small><b>${c.ps}</b></div><div><small>감독 명성</small><b>${S.rep}</b></div></div>
  <div class="panel"><h3>시즌별 기록</h3>${S.history.length?`<table><thead><tr><th>시즌</th><th>구단</th><th class="n">순위</th><th class="n">성적</th><th>가을야구</th></tr></thead><tbody>${S.history.map(h=>`<tr><td>${h.year}</td><td>${esc(T(h.team).short)}</td><td class="n">${h.rank}</td><td class="n">${h.w}-${h.l}</td><td>${esc(h.ps)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">아직 치른 시즌이 없습니다.</p>'}</div>`;
 }
-function reqLeft(){if(S.phase!=='off')return[];const t=S.off.tasks,l=[];if(t.awards&&!t.awards.done)l.push('KBO 시상식');if(t.mil&&t.mil.req&&!t.mil.done)l.push('병역 관리');if(t.foreign&&!t.foreign.done)l.push('외국인 선수 계약');if(t.fa_in&&!t.fa_in.done)l.push('내부 FA');if(!t.draft.done)l.push('신인 드래프트');if(!t.camp.done)l.push('전지훈련');return l}
+function reqLeft(){if(S.phase!=='off')return[];const t=S.off.tasks,l=[];if(t.awards&&!t.awards.done)l.push('KBO 시상식');if(t.mil&&t.mil.req&&!t.mil.done)l.push('병역 관리');if(t.foreign&&!t.foreign.done)l.push('외국인 선수 계약');if(t.fa_in&&!t.fa_in.done)l.push('내부 FA');if(t.fa_in2&&!t.fa_in2.done)l.push('내부 FA 2');if(!t.draft.done)l.push('신인 드래프트');if(!t.camp.done)l.push('전지훈련');return l}
 function renderBar(){
  const b=$('#mainBtn'),n=$('#barNote');
  if(S.phase==='pre'){b.disabled=false;b.textContent=`${S.year} 시즌 시작`;n.textContent='5초 동안 한 시즌이 진행됩니다'}
@@ -714,7 +717,7 @@ function fireEvent(kind){
 
 /* ---------- scandals ---------- */
 const SCN={drink:'음주운전',drug:'금지약물 적발',priv:'사생활 논란'};
-const canScandal=p=>!p.real&&active(p)&&!p.hidden;
+const canScandal=p=>!p.real&&!p.egg&&active(p)&&!p.hidden;
 function removeP(p){S.roster=S.roster.filter(x=>x!==p)}
 function suspend(p){p.susp=true;p.suspAt=run?run.g:0}
 function fireScandal(kind){
@@ -855,8 +858,8 @@ function seasonEnd(rank,me,ps){
  S.history.push({year:S.year,team:S.team,rank,w:me.w,l:me.l,ps:ps.result||'-',str:Math.round(myStr()-(run?run.mod:0)),money:S.money,trust:S.trust});
  const pct=me.w/(me.w+me.l);for(const p of S.roster){if(p.mil==='serving'){p.prev=p.st||p.prev;p.st=null}else genStats(p,pct);p.susp=false;delete p.suspAt}
  const ev=intl(S.year);for(const p of S.roster)if(p.natTeam===S.year){delete p.natTeam;if(chance(ev==='AG'?.88:.15)){p.mil='done';S.fans=clamp(S.fans+1,0,100);news.push(`${p.name}, ${ev==='AG'?'아시안게임 금메달':'올림픽 메달'}로 병역 혜택!`)}else news.push(`${p.name}, ${ev==='AG'?'아시안게임':'올림픽'} 메달 획득 실패 — 병역 숙제가 남았습니다`)}
- for(const p of S.roster){if(p.mil==='serving')continue;const d=p.age<=24?(p.ovr<p.pot?ri(1,5):ri(-1,1)):p.age<=29?(p.ovr<p.pot?ri(0,3):ri(-1,1)):p.age<=32?ri(-2,1):ri(-4,-1);p.ovr=clamp(Math.min(p.ovr+d,Math.max(p.pot,p.ovr)),35,99);p.age++;p.years--;if(d>=5)news.push(`${p.name} 급성장 (능력 ${sgn(d)})`)}
- for(const p of S.bench||[]){const d=p.age<=24?(p.ovr<p.pot?ri(0,3):0):p.age<=30?ri(-1,1):ri(-3,-1);p.ovr=clamp(p.ovr+d,35,90);p.age++}syncDepth();
+ for(const p of S.roster){if(p.mil==='serving')continue;if(p.egg){p.age++;p.years--;continue}const d=p.age<=24?(p.ovr<p.pot?ri(1,5):ri(-1,1)):p.age<=29?(p.ovr<p.pot?ri(0,3):ri(-1,1)):p.age<=32?ri(-2,1):ri(-4,-1);p.ovr=clamp(Math.min(p.ovr+d,Math.max(p.pot,p.ovr)),35,99);p.age++;p.years--;if(d>=5)news.push(`${p.name} 급성장 (능력 ${sgn(d)})`)}
+ for(const p of S.bench||[]){if(p.egg){p.age++;continue}const d=p.age<=24?(p.ovr<p.pot?ri(0,3):0):p.age<=30?ri(-1,1):ri(-3,-1);p.ovr=clamp(p.ovr+d,35,90);p.age++}syncDepth();
  for(const p of S.roster)if(p.mil==='serving'){p.age++;p.ovr=clamp(p.ovr+(p.ovr<p.pot?ri(1,3):0),35,99)}
  const aiMean=66+Math.max(0,myStr()-66)*.55;
  for(const t of TEAMS)if(t.id!==S.team){const s=S.league[t.id];s.str=clamp(s.str+rnd(-3,3)+(aiMean-s.str)*.25-(t.id===ps.champ?1.5:0),56,84);if(chance(.3))s.style=s.style==='bat'?'pitch':'bat'}
@@ -886,7 +889,7 @@ function genOffers(){
 }
 function switchTeam(id){
  S.league[S.team].str=myStr();S.team=id;const b=S.league[id].str;
- S.roster=genRoster(Math.round(b-2),id);fitPay();S.bench=genBench(Math.round(b-2));syncDepth();S.trust=65;S.morale=55;S.fans=ri(45,65);S.money=ri(30,55);S.contractLeft=5;S.trades=[];S.titleRun=0;S.career.teams.push(id);S.perkFA=true;
+ S.roster=genRoster(Math.round(b-2),id);fitPay();S.bench=genBench(Math.round(b-2));addEgg();syncDepth();S.trust=65;S.morale=55;S.fans=ri(45,65);S.money=ri(30,55);S.contractLeft=5;S.trades=[];S.titleRun=0;S.career.teams.push(id);S.perkFA=true;
 }
 function contractScreen(fired){
  const offers=genOffers(),renew=!fired&&S.trust>=45;
@@ -910,16 +913,16 @@ function genCands(gold){
 function startOffseason(){
  S.phase='off';const news=[];
  if(!S.bench){S.bench=genBench(Math.round(S.depth-4));}
- for(const p of [...S.bench])if(p.age>=37||(p.age>=34&&chance(.45))){S.bench=S.bench.filter(x=>x!==p);news.push(`2군 베테랑 ${p.name} 현역 은퇴`)}
+ for(const p of [...S.bench])if(!p.egg&&(p.age>=37||(p.age>=34&&chance(.45)))){S.bench=S.bench.filter(x=>x!==p);news.push(`2군 베테랑 ${p.name} 현역 은퇴`)}
  while(S.bench.length<7){const q=mkPlayer({ovr:Math.round(S.depth-ri(10,15)),age:ri(19,22),origin:'2군',years:3});q.pot=q.ovr+ri(6,16);q.tg='유망주';S.bench.push(q);news.push(`육성선수 ${q.name} 2군 합류`)}
  syncDepth();
  for(const p of S.roster)if(p.mil==='serving'&&p.ret<=S.season){p.mil='done';p.ovr=clamp(p.ovr+ri(1,3),35,99);news.push(`${p.name}, 상무 전역 후 팀 복귀 (능력 ${p.ovr})`)}
- for(const p of [...S.roster])if(p.mil!=='serving'&&(p.retireNow||(S.season-(p.since||1)>=2&&(p.age>=42||(p.age>=38&&chance(p.ovr>=72?.15:.4)))))){S.roster=S.roster.filter(x=>x!==p);news.push(`${p.name} 선수 현역 은퇴${p.franchise?' — 프랜차이즈 스타의 은퇴식에 팬들이 눈물을 흘렸습니다':''}`);if(p.franchise)S.fans=clamp(S.fans+2,0,100)}
- const exp=S.roster.filter(p=>p.years<=0&&!p.foreign&&p.mil!=='serving').sort((a,b)=>b.ovr-a.ovr);let fa=null;
- for(const p of exp){if(!fa&&p.ovr>=68)fa=p;else{p.years=2;p.salary=r1(Math.max(.5,(p.ovr-55)*.7));news.push(`${p.name} 선수 2년 재계약 (연 ${p.salary}억)`)}}
+ for(const p of [...S.roster])if(!p.egg&&p.mil!=='serving'&&(p.retireNow||(S.season-(p.since||1)>=2&&(p.age>=42||(p.age>=38&&chance(p.ovr>=72?.15:.4)))))){S.roster=S.roster.filter(x=>x!==p);news.push(`${p.name} 선수 현역 은퇴${p.franchise?' — 프랜차이즈 스타의 은퇴식에 팬들이 눈물을 흘렸습니다':''}`);if(p.franchise)S.fans=clamp(S.fans+2,0,100)}
+ const exp=S.roster.filter(p=>p.years<=0&&!p.foreign&&p.mil!=='serving').sort((a,b)=>b.ovr-a.ovr);let fa=null,fa2=null;
+ for(const p of exp){if(!fa&&p.ovr>=68)fa=p;else if(!fa2&&p.ovr>=68)fa2=p;else{p.years=2;p.salary=r1(Math.max(.5,(p.ovr-55)*.7));news.push(`${p.name} 선수 2년 재계약 (연 ${p.salary}억)`)}}
  const c0=comp(),hasC=S.roster.some(p=>active(p)&&p.pos==='포수'),hasCl=S.roster.some(p=>active(p)&&p.pos==='마무리');
- const exB=mkPlayer({role:'타자',pos:!hasC&&chance(.6)?'포수':pick(['내야수','외야수']),ovr:ri(66,88),age:ri(27,32),years:4,origin:'FA',mil:'done'});exB.star=exB.ovr>=78||chance(.3);
- const exP=mkPlayer({role:'투수',pos:!hasCl&&chance(.6)?'마무리':'선발',ovr:ri(66,88),age:ri(27,32),years:4,origin:'FA',mil:'done'});exP.star=exP.ovr>=78||chance(.3);
+ const exB=mkPlayer({role:'타자',pos:!hasC&&chance(.6)?'포수':pick(['내야수','외야수']),ovr:chance(.106)?ri(84,88):ri(66,83),age:ri(27,32),years:4,origin:'FA',mil:'done'});exB.star=exB.ovr>=78||chance(.3);
+ const exP=mkPlayer({role:'투수',pos:!hasCl&&chance(.6)?'마무리':'선발',ovr:chance(.106)?ri(84,88):ri(66,83),age:ri(27,32),years:4,origin:'FA',mil:'done'});exP.star=exP.ovr>=78||chance(.3);
  genStats(exB,rnd(.42,.58));genStats(exP,rnd(.42,.58));
  const need=c0.B<c0.P?'타자':'투수';exB.fit=need==='타자'||(!hasC&&exB.pos==='포수');exP.fit=need==='투수'||(!hasCl&&exP.pos==='마무리');
  let faC=null;
@@ -939,14 +942,14 @@ function startOffseason(){
  const love=!S.noLove&&S.contractLeft>1&&((S.lastPs==='한국시리즈 우승'&&chance(.4))||(S.rep>=70&&chance(.2)))?{id:pick(TEAMS.filter(t=>t.id!==S.team)).id,done:false}:null;
  S.noLove=false;
  const gold=chance(.12);if(gold)news.push('스카우트들 "올해 드래프트는 황금세대" — 전원 A급 이상 평가');
- S.off={strongUsed:false,news,order,myPick:order.indexOf(S.team)+1,tasks:{awards:{done:!S.history.length},mil:{done:false,req:!!(milSel.length||milForce.length),sel:milSel,force:milForce,ev:milEv},foreign:{done:!S.roster.some(p=>p.foreign),handled:[]},fa_in:fa?{pid:fa.id,snap:{name:fa.name},done:false}:null,fa_b:{player:exB,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_p:{player:exP,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_c:faC,draft:{gold,cands:genCands(gold),done:false},camp:{opts,done:false},love}};
+ S.off={strongUsed:false,news,order,myPick:order.indexOf(S.team)+1,tasks:{awards:{done:!S.history.length},mil:{done:false,req:!!(milSel.length||milForce.length),sel:milSel,force:milForce,ev:milEv},foreign:{done:!S.roster.some(p=>p.foreign),handled:[]},fa_in:fa?{pid:fa.id,snap:{name:fa.name},done:false}:null,fa_in2:fa2?{pid:fa2.id,snap:{name:fa2.name},done:false}:null,fa_b:{player:exB,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_p:{player:exP,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_c:faC,draft:{gold,cands:genCands(gold),done:false},camp:{opts,done:false},love}};
  const vol=S.roster.filter(p=>p.mil==='pending'&&!p.natTeam&&p.age>=21);S.off.tasks.mil.done=!S.off.tasks.mil.req&&!vol.length;
  save();show('sGame');goTab('pSeason');render();
  if(!S.off.tasks.awards.done)setTimeout(awardsModal,300);
 }
 $('#pSeason').addEventListener('click',e=>{const t=e.target.closest('[data-task]');if(!t)return;const k=t.dataset.task,task=S.off.tasks[k];
  if(task.done){modal({tag:'비시즌',title:'이미 확인한 일입니다',body:'<p>다른 일을 확인해 주세요.</p>',closable:true,acts:[{label:'확인',kind:'primary',on:()=>closeModal()}]});return}
- ({awards:awardsModal,mil:milModal,foreign:foreignModal,fa_in:()=>faModal('fa_in'),fa_b:()=>faModal('fa_b'),fa_p:()=>faModal('fa_p'),fa_c:()=>faModal('fa_c'),fa_out:()=>faModal('fa_out'),draft:draftModal,camp:campModal,love:loveModal})[k]()});
+ ({awards:awardsModal,mil:milModal,foreign:foreignModal,fa_in:()=>faModal('fa_in'),fa_in2:()=>faModal('fa_in2'),fa_b:()=>faModal('fa_b'),fa_p:()=>faModal('fa_p'),fa_c:()=>faModal('fa_c'),fa_out:()=>faModal('fa_out'),draft:draftModal,camp:campModal,love:loveModal})[k]()});
 
 const PARENT={samsung:44,ssg:42,hanwha:40,doosan:36,lg:36,kia:33,nc:30,lotte:27,kt:24,kiwoom:12};
 const projBal=(extra=0)=>r1((S.money>=100?0:PARENT[S.team]*(.6+S.trust/125))+40+S.fans*.5-payroll()-fpay()-extra-(payroll()+extra>CAP?Math.max(1,Math.abs(S.money)*.05):0));
@@ -956,20 +959,20 @@ const WEAK=['nc','lotte','kt','kiwoom'];
 const weakFin=()=>WEAK.includes(S.team)||S.money<40;
 const compVictim=np=>S.roster.filter(x=>x!==np&&!x.foreign&&!x.franchise&&x.id!==S.lastDraftId&&x.mil!=='serving').sort((a,b)=>a.ovr-b.ovr)[0];
 function faModal(kind){
- const t=S.off.tasks[kind],p=kind==='fa_in'?S.roster.find(x=>x.id===t.pid):t.player,g=faGrade(p),base=Math.round(GBASE[g]*(1+.06*(p.awards||0))),vic=compVictim(p);
+ const t=S.off.tasks[kind],p=kind.startsWith('fa_in')?S.roster.find(x=>x.id===t.pid):t.player,g=faGrade(p),base=Math.round(GBASE[g]*(1+.06*(p.awards||0))),vic=compVictim(p);
  const big=g==='S'||g==='A';
- const compTxt=kind==='fa_in'?(big?'다른 구단이 데려가면 우리 구단이 보상선수 1명을 받습니다':g==='B'?'다른 구단이 데려가면 보상금(직전 연봉 200%)을 받습니다':'보상 없음'):(big?`영입하면 보상선수로 ${vic?vic.name+'(능력 '+vic.ovr+')':'핵심 선수 1명'}을(를) 내줘야 합니다`:g==='B'?'영입하면 원소속 구단에 보상금(직전 연봉 200%)을 지급합니다':'보상 없음');
- const intro=kind==='fa_c'?`<p class="corelbl">〈${esc(T(t.home).name)} 핵심선수〉</p><p><b>${esc(p.name)}</b> 선수가 FA 시장에 나왔습니다. 구단에 대한 충성심이 높아, <b>모구단 제시액보다 20% 이상</b> 더 불러야 데려올 수 있습니다.</p>`:kind==='fa_in'&&p.real?`<p>구단의 핵심선수 <b>${esc(p.name)}</b> 선수가 FA 신청을 했습니다. 충성심이 높아 <b>다른 구단은 우리보다 20% 이상</b> 더 불러야 데려갈 수 있습니다.</p>`:kind==='fa_in'?`<p>구단의 <b>${esc(p.name)}</b> 선수가 FA 신청을 했습니다.</p>`:`<p>FA 시장 ${g==='S'?'최대어':'매물'} <b>${esc(p.name)}</b> 선수(전 ${esc(t.from)})가 새 팀을 찾고 있습니다.</p>`;
- const rej=big&&weakFin()&&kind!=='fa_in',why=S.off.strongUsed?'한 비시즌에 한 번만 쓸 수 있습니다 (이미 사용)':`모기업 반려 — 재정이 약한 구단은 ${g}급 선수 영입 지원을 받을 수 없습니다`;
- modal({tag:kind==='fa_in'?'선수 이적 · 내부 FA':'FA 시장',title:`${p.name} · ${p.role} ${p.pos} · 능력 ${p.ovr}`,closable:true,onClose:render,
+ const compTxt=kind.startsWith('fa_in')?(big?'다른 구단이 데려가면 우리 구단이 보상선수 1명을 받습니다':g==='B'?'다른 구단이 데려가면 보상금(직전 연봉 200%)을 받습니다':'보상 없음'):(big?`영입하면 보상선수로 ${vic?vic.name+'(능력 '+vic.ovr+')':'핵심 선수 1명'}을(를) 내줘야 합니다`:g==='B'?'영입하면 원소속 구단에 보상금(직전 연봉 200%)을 지급합니다':'보상 없음');
+ const intro=kind==='fa_c'?`<p class="corelbl">〈${esc(T(t.home).name)} 핵심선수〉</p><p><b>${esc(p.name)}</b> 선수가 FA 시장에 나왔습니다. 구단에 대한 충성심이 높아, <b>모구단 제시액보다 20% 이상</b> 더 불러야 데려올 수 있습니다.</p>`:kind.startsWith('fa_in')&&p.real?`<p>구단의 핵심선수 <b>${esc(p.name)}</b> 선수가 FA 신청을 했습니다. 충성심이 높아 <b>다른 구단은 우리보다 20% 이상</b> 더 불러야 데려갈 수 있습니다.</p>`:kind.startsWith('fa_in')?`<p>구단의 <b>${esc(p.name)}</b> 선수가 FA 신청을 했습니다.</p>`:`<p>FA 시장 ${g==='S'?'최대어':'매물'} <b>${esc(p.name)}</b> 선수(전 ${esc(t.from)})가 새 팀을 찾고 있습니다.</p>`;
+ const ext=!kind.startsWith('fa_in'),cool=ext&&S.lastStrongExt&&S.season-S.lastStrongExt<3,rej=big&&weakFin()&&ext,why=S.off.strongUsed?'한 비시즌에 한 번만 쓸 수 있습니다 (이미 사용)':cool?`외부 FA 모기업 지원은 3년에 한 번 — ${S.year+3-(S.season-S.lastStrongExt)} 비시즌부터 다시 가능`:`모기업 반려 — 재정이 약한 구단은 ${g}급 선수 영입 지원을 받을 수 없습니다`;
+ modal({tag:kind.startsWith('fa_in')?'선수 이적 · 내부 FA':'FA 시장',title:`${p.name} · ${p.role} ${p.pos} · 능력 ${p.ovr}`,closable:true,onClose:render,
   body:intro+`<div class="perf"><span class="pg pg${GCLS[g]}">${g}</span><div><b>FA ${g}등급 · 시작 입찰가 4년 총액 ${base}억</b><br><span class="hint">${esc(compTxt)}</span></div></div>${p.fit?'<p class="fit">구단의 부족한 포지션에 잘 맞는 선수입니다 — 스카우트 추천</p>':''}${p.st?`<div class="sbox"><span class="lbl">${S.year-1} 시즌 성적</span><b>${statLine(p)}</b></div>`:''}<p class="hint">${p.age}세 · ${p.hand} · ${p.type}${p.franchise?' · 프랜차이즈 선수':''}</p><p class="warn">${p.star?'*스타성과 실력 모두 갖춘 선수로 시장에서 인기가 많아 오버페이가 예상됩니다.':'*꾸준한 활약으로 여러 구단이 관심을 보이고 있습니다.'}</p><p class="hint">입찰은 4년 총액 기준입니다. 예) 100억 계약 = 지금 계약금 40억 지급 + 매 시즌 연봉 15억 × 4년. 그래서 보유 재정이 총액보다 적어도 계약금만 있으면 계약할 수 있지만, 이후 매년 수지가 그만큼 나빠집니다.<br>보유 재정 ${S.money}억 · 예상 연간 수지 ${sgn(projBal())}억 · 샐러리캡 여유 ${r1(CAP-payroll())}억</p>`,
-  acts:[...(S.perkFA?[{label:'취임 선물 사용 — 영입 확정',sub:`경쟁·충성심·재정 무관, 시작가 ${base}억에 즉시 4년 계약 · 계약금 모기업 전액 부담 (1회)`,kind:'primary',confirm:true,on:()=>{S.perkFA=false;faFinish(kind,p,'won',{price:base,leader:'me',log:[]},false,base,true)}}]:[]),{label:'모기업에 강력히 요청',sub:'경쟁 구단 기세 꺾기 + 모기업이 계약금 절반 지원 · 모기업 신뢰 -5',disabled:S.off.strongUsed||rej,reason:why,on:()=>auction(kind,p,true,base)},
+  acts:[...(S.perkFA?[{label:'취임 선물 사용 — 영입 확정',sub:`경쟁·충성심·재정 무관, 시작가 ${base}억에 즉시 4년 계약 · 계약금 모기업 전액 부담 (1회)`,kind:'primary',confirm:true,on:()=>{S.perkFA=false;faFinish(kind,p,'won',{price:base,leader:'me',log:[]},false,base,true)}}]:[]),{label:'모기업에 강력히 요청',sub:'경쟁 구단 기세 꺾기 + 모기업이 계약금 절반 지원 · 모기업 신뢰 -5',disabled:S.off.strongUsed||cool||rej,reason:why,on:()=>auction(kind,p,true,base)},
    {label:'계약서 제시',sub:`시작가 ${base}억으로 경쟁 입찰에 참여한다`,on:()=>auction(kind,p,false,base)},
-   {label:'계약서 미제시',sub:kind==='fa_in'?'선수를 떠나보낸다':'이번 시장은 지켜본다',kind:'ghost',confirm:kind==='fa_in',on:()=>faFinish(kind,p,'none')}]});
+   {label:'계약서 미제시',sub:kind.startsWith('fa_in')?'선수를 떠나보낸다':'이번 시장은 지켜본다',kind:'ghost',confirm:kind.startsWith('fa_in'),on:()=>faFinish(kind,p,'none')}]});
 }
 async function auction(kind,p,strong,base){
- const own=kind==='fa_in',core=kind==='fa_c',home=core?S.off.tasks.fa_c.home:null,loyalOwn=own&&p.real,fx={},g=faGrade(p);
- if(strong){S.off.strongUsed=true;fx.trust=-5;applyFx(fx)}
+ const own=kind.startsWith('fa_in'),core=kind==='fa_c',home=core?S.off.tasks.fa_c.home:null,loyalOwn=own&&p.real,fx={},g=faGrade(p);
+ if(strong){S.off.strongUsed=true;if(!own)S.lastStrongExt=S.season;fx.trust=-5;applyFx(fx)}
  const n=p.star||g==='S'?3:2,mult=(own&&!loyalOwn?.9:1)*(strong?.85:1);
  const rivals=TEAMS.filter(t=>t.id!==S.team&&t.id!==home).sort(()=>Math.random()-.5).slice(0,core?n-1:n)
   .map(t=>({id:t.id,max:Math.round(base*rnd(p.star?1.05:.95,p.star?1.5:1.35)*mult/(loyalOwn?1.2:1)),out:false,f:loyalOwn?1.2:1}));
@@ -1000,7 +1003,7 @@ async function auction(kind,p,strong,base){
  }
 }
 function faFinish(kind,p,res,st,strong,base,perk){
- const own=kind==='fa_in',fx={};let text,title;
+ const own=kind.startsWith('fa_in'),fx={};let text,title;
  const leave=()=>{S.roster=S.roster.filter(x=>x!==p)};
  const g=faGrade(p),big=g==='S'||g==='A',oldSal=p.salary;
  const ownComp=()=>{if(big){const cp=mkPlayer({ovr:clamp(p.ovr-ri(8,14),55,75),age:ri(23,30),origin:'보상선수',mil:'done'});addPlayer(cp,S.off.news);return ` 보상선수로 ${cp.name}(${cp.role}·능력 ${cp.ovr})을(를) 받았습니다.`}if(g==='B'){const m=r1(oldSal*2);fx.money=m;return ` 보상금 ${m}억을 받았습니다.`}return ''};
@@ -1134,7 +1137,7 @@ $('#btnStart').addEventListener('click',()=>{
  const name=($('#mName').value.trim()||'김감독').slice(0,8),su=setup[selTeam];
  S={v:1,pid:1,name,team:selTeam,season:1,year:Y0,contractLeft:5,morale:55,fans:su.fans,trust:60,money:su.money,depth:su.str-4,rep:10,roster:[],league:{},history:[],career:{w:0,l:0,titles:0,ps:0,maxRun:0,teams:[selTeam]},phase:'pre',log:[],trades:[],titleRun:0,lastRank:6,lastPs:null,lastStandings:[],off:null,target:5};
  for(const t of TEAMS)S.league[t.id]={str:setup[t.id].str+rnd(-1,1),style:pick(['bat','pitch'])};
- track('dynasty-new-game','새 게임 시작');track('dynasty-team-'+selTeam,'시작 구단 '+T(selTeam).short);S.roster=genRoster(su.str-2,selTeam);S.bench=genBench(su.str-2);syncDepth();fitPay();prepSeason();show('sGame');goTab('pSeason');render();coach();
+ track('dynasty-new-game','새 게임 시작');track('dynasty-team-'+selTeam,'시작 구단 '+T(selTeam).short);S.roster=genRoster(su.str-2,selTeam);S.bench=genBench(su.str-2);addEgg();syncDepth();fitPay();prepSeason();show('sGame');goTab('pSeason');render();coach();
 });
 $('#btnNew').addEventListener('click',function(){
  if(loadSave()&&!this.dataset.armed){this.dataset.armed=1;this.textContent='저장된 커리어가 사라집니다. 한 번 더 누르세요';this.classList.add('armed');setTimeout(()=>{delete this.dataset.armed;this.textContent='새 감독 커리어 시작';this.classList.remove('armed')},3000);return}
