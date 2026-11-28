@@ -343,7 +343,7 @@ function mkPlayer(o={}){
   hand:bat?pick(['우투우타','우투우타','우투좌타','좌투좌타','우투양타']):pick(['우투우타','우투우타','좌투좌타']),
   type:bat?pick(['교타자','밸런스','강타자']):pick(['파워피처','기교파','밸런스']),
   ovr,pot:ovr+ri(0,6),age:ri(23,33),salary:r1(Math.max(.5,(ovr-55)*.7)),years:ri(1,4),franchise:false,star:false,origin:'기존',hidden:false};
- Object.assign(p,o,{role,ovr});if(p.mil===undefined)p.mil=p.age<=26?'pending':'done';return p;
+ Object.assign(p,o,{role,ovr});if(p.since===undefined)p.since=S.season;if(p.mil===undefined)p.mil=p.age<=26?'pending':'done';return p;
 }
 /* 2026 실제 선수단을 바탕으로 이름 한 글자씩 바꾼 가상 선수 [이름,역할,포지션,유형,능력 보정,나이(2027),F=프랜차이즈/S=스타] */
 const ROSTERS={
@@ -445,7 +445,7 @@ function renderHUD(){
  const room=r1(CAP-pay),cc=room<8?'dan':room<20?'cau':'ok';
  $('#hud').innerHTML=`<div class="hrow">${chip(S.team)}<span class="who">${esc(S.name)} 감독</span><span class="sep">·</span><span>${S.year} · ${Math.min(S.season,MAXS)}/${MAXS}년차 · 계약 ${S.contractLeft}년</span></div>
  <div class="gauges">${gauge('morale','선수단 사기')}${gauge('fans','팬 민심')}${gauge('trust','모기업 신뢰')}<div class="g ${cc}" data-g="cap"><div class="lab"><span>샐러리캡 여유</span><b>${room<0?'−'+(-room):room}<small style="font-size:12px;font-weight:500">억</small></b></div><div class="bar" role="meter" aria-label="샐러리캡 여유 ${room}억" aria-valuemin="0" aria-valuemax="60" aria-valuenow="${Math.max(0,room)}"><i style="width:${clamp(room/60*100,0,100)}%"></i></div></div></div>
- <div class="stats"><span data-g="mod">팀 전력<b>${Math.round(myStr())}</b></span><span class="${S.money<0?'badc':''}" data-g="money">재정<b>${S.money}억</b></span><span>연봉 총액<b>${pay}억</b></span><span data-g="rep">감독 명성<b>${S.rep}</b></span></div>`;
+ <div class="stats"><span data-g="mod">팀 전력<b>${Math.round(myStr())}</b></span><span class="${S.money<0?'badc':''}" data-g="money">재정<b>${S.money}억</b></span><span class="${projBal()<0?'badc':''}">예상 연간 수지<b>${sgn(projBal())}억</b></span><span>연봉 총액<b>${pay}억</b></span><span data-g="rep">감독 명성<b>${S.rep}</b></span></div>`;
 }
 const MONTHS=['3월','4월','5월','6월','7월','8월','9월','10월'];
 function curStand(){return TEAMS.map(t=>({id:t.id,...(run?run.rec[t.id]:{w:0,l:0})})).sort((a,b)=>b.w-a.w||a.l-b.l)}
@@ -602,7 +602,7 @@ const EVL=[
   {label:'따로 불러 면담한다',go:()=>({text:'오해를 풀었습니다. 다음 협상에서 성의를 보이기로 했습니다.',fx:{morale:2,money:-1}})},
   {label:'공개 경고를 준다',go:()=>({text:'기강은 잡혔지만 선수의 표정이 굳었습니다.',fx:{morale:-2,trust:1}})}]}}},
  {id:'tour',w:3,cond:()=>S.roster.some(p=>p.age>=37&&active(p)),make(){const p=pick(S.roster.filter(x=>x.age>=37&&active(x)));return{tag:'베테랑',title:`${p.name} 선수가 은퇴 투어를 요청했습니다`,body:'<p>올 시즌을 끝으로 은퇴를 고려 중입니다. 원정 구장마다 작별 인사를 하고 싶다고 합니다.</p>',choices:[
-  {label:'은퇴 투어를 열어준다',go:()=>{p.age=Math.max(p.age,39);return{text:'원정 구장마다 기립박수가 쏟아졌습니다. 시즌 후 은퇴합니다.',fx:{fans:5,morale:2,money:2}}}},
+  {label:'은퇴 투어를 열어준다',go:()=>{p.retireNow=true;return{text:'원정 구장마다 기립박수가 쏟아졌습니다. 시즌 후 은퇴합니다.',fx:{fans:5,morale:2,money:2}}}},
   {label:'"한 시즌 더 함께하자"',go:()=>({text:'베테랑은 고민 끝에 남기로 했습니다. 다만 동기부여가 예전 같지 않습니다.',fx:{morale:-1}})}]}}},
  {id:'homesick',w:2,cond:()=>S.roster.some(p=>p.foreign&&active(p)),make(){const p=pick(S.roster.filter(x=>x.foreign&&active(x)));return{tag:'외국인 선수',title:`${p.name} 선수가 향수병을 호소합니다`,body:'<p>가족과 떨어진 생활이 길어지며 컨디션이 떨어지고 있습니다.</p>',choices:[
   {label:'가족 방한 비용을 지원한다',sub:'재정 -1억',go:()=>{boost(p,1);return{text:'가족이 도착한 뒤 표정이 밝아졌습니다.',fx:{money:-1,morale:1}}}},
@@ -740,7 +740,6 @@ function seasonEnd(rank,me,ps){
  fx.trust=(S.target-rank)*4+(ps.result?4:0)+(win?14:ru?5:0);
  fx.fans=Math.round((5.5-rank)*2)+(ps.result?3:0)+(win?12:0);
  fx.rep=(win?20:ru?8:ps.result?4:0)+(rank<=3?3:0)+(rank>=9?-4:0);
- const PARENT={samsung:44,ssg:42,hanwha:40,doosan:36,lg:36,kia:33,nc:30,lotte:27,kt:24,kiwoom:12};
  const pay=payroll(),fp=fpay(),cut=S.money>=100,sup=cut?0:r1(PARENT[S.team]*(.6+S.trust/125)),tv=40,goods=r1(S.fans*.5+(win?8:0)),psr=ps.rounds*6;
  let money=sup+tv+goods+psr-pay-fp;
  if(cut)news.push('재정이 충분하다고 판단해 모기업이 올해 지원을 중단했습니다');
@@ -810,7 +809,7 @@ function genCands(){
 function startOffseason(){
  S.phase='off';S.depth=Math.max(45,S.depth-2);const news=[];
  for(const p of S.roster)if(p.mil==='serving'&&p.ret<=S.season){p.mil='done';p.ovr=clamp(p.ovr+ri(1,3),35,99);news.push(`${p.name}, 상무 전역 후 팀 복귀 (능력 ${p.ovr})`)}
- for(const p of [...S.roster])if(p.mil!=='serving'&&(p.age>=42||(p.age>=38&&chance(p.ovr>=72?.15:.4)))){S.roster=S.roster.filter(x=>x!==p);news.push(`${p.name} 선수 현역 은퇴${p.franchise?' — 프랜차이즈 스타의 은퇴식에 팬들이 눈물을 흘렸습니다':''}`);if(p.franchise)S.fans=clamp(S.fans+2,0,100)}
+ for(const p of [...S.roster])if(p.mil!=='serving'&&(p.retireNow||(S.season-(p.since||1)>=2&&(p.age>=42||(p.age>=38&&chance(p.ovr>=72?.15:.4)))))){S.roster=S.roster.filter(x=>x!==p);news.push(`${p.name} 선수 현역 은퇴${p.franchise?' — 프랜차이즈 스타의 은퇴식에 팬들이 눈물을 흘렸습니다':''}`);if(p.franchise)S.fans=clamp(S.fans+2,0,100)}
  const exp=S.roster.filter(p=>p.years<=0&&!p.foreign&&p.mil!=='serving').sort((a,b)=>b.ovr-a.ovr);let fa=null;
  for(const p of exp){if(!fa&&p.ovr>=68)fa=p;else{p.years=2;p.salary=r1(Math.max(.5,(p.ovr-55)*.7));news.push(`${p.name} 선수 2년 재계약 (연 ${p.salary}억)`)}}
  const c0=comp(),hasC=S.roster.some(p=>active(p)&&p.pos==='포수'),hasCl=S.roster.some(p=>active(p)&&p.pos==='마무리');
@@ -842,6 +841,8 @@ $('#pSeason').addEventListener('click',e=>{const t=e.target.closest('[data-task]
  if(task.done){modal({tag:'비시즌',title:'이미 확인한 일입니다',body:'<p>다른 일을 확인해 주세요.</p>',closable:true,acts:[{label:'확인',kind:'primary',on:()=>closeModal()}]});return}
  ({awards:awardsModal,mil:milModal,foreign:foreignModal,fa_in:()=>faModal('fa_in'),fa_b:()=>faModal('fa_b'),fa_p:()=>faModal('fa_p'),fa_c:()=>faModal('fa_c'),fa_out:()=>faModal('fa_out'),draft:draftModal,camp:campModal,love:loveModal})[k]()});
 
+const PARENT={samsung:44,ssg:42,hanwha:40,doosan:36,lg:36,kia:33,nc:30,lotte:27,kt:24,kiwoom:12};
+const projBal=(extra=0)=>r1((S.money>=100?0:PARENT[S.team]*(.6+S.trust/125))+40+S.fans*.5-payroll()-fpay()-extra-(payroll()+extra>CAP?Math.max(1,Math.abs(S.money)*.05):0));
 const faGrade=p=>p.ovr>=84?'S':p.ovr>=78?'A':p.ovr>=70?'B':'C';
 const GBASE={S:100,A:80,B:50,C:20},GCLS={S:'상',A:'상',B:'중',C:'하'};
 const WEAK=['nc','lotte','kt','kiwoom'];
@@ -854,7 +855,7 @@ function faModal(kind){
  const intro=kind==='fa_c'?`<p class="corelbl">〈${esc(T(t.home).name)} 핵심선수〉</p><p><b>${esc(p.name)}</b> 선수가 FA 시장에 나왔습니다. 구단에 대한 충성심이 높아, <b>모구단 제시액보다 20% 이상</b> 더 불러야 데려올 수 있습니다.</p>`:kind==='fa_in'&&p.real?`<p>구단의 핵심선수 <b>${esc(p.name)}</b> 선수가 FA 신청을 했습니다. 충성심이 높아 <b>다른 구단은 우리보다 20% 이상</b> 더 불러야 데려갈 수 있습니다.</p>`:kind==='fa_in'?`<p>구단의 <b>${esc(p.name)}</b> 선수가 FA 신청을 했습니다.</p>`:`<p>FA 시장 ${g==='S'?'최대어':'매물'} <b>${esc(p.name)}</b> 선수(전 ${esc(t.from)})가 새 팀을 찾고 있습니다.</p>`;
  const rej=big&&weakFin()&&kind!=='fa_in',why=S.off.strongUsed?'한 비시즌에 한 번만 쓸 수 있습니다 (이미 사용)':`모기업 반려 — 재정이 약한 구단은 ${g}급 선수 영입 지원을 받을 수 없습니다`;
  modal({tag:kind==='fa_in'?'선수 이적 · 내부 FA':'FA 시장',title:`${p.name} · ${p.role} ${p.pos} · 능력 ${p.ovr}`,closable:true,onClose:render,
-  body:intro+`<div class="perf"><span class="pg pg${GCLS[g]}">${g}</span><div><b>FA ${g}등급 · 시작 입찰가 4년 총액 ${base}억</b><br><span class="hint">${esc(compTxt)}</span></div></div>${p.fit?'<p class="fit">구단의 부족한 포지션에 잘 맞는 선수입니다 — 스카우트 추천</p>':''}${p.st?`<p class="hint">직전 시즌: ${statLine(p)}</p>`:''}<p class="hint">${p.age}세 · ${p.hand} · ${p.type}${p.franchise?' · 프랜차이즈 선수':''}</p><p class="warn">${p.star?'*스타성과 실력 모두 갖춘 선수로 시장에서 인기가 많아 오버페이가 예상됩니다.':'*꾸준한 활약으로 여러 구단이 관심을 보이고 있습니다.'}</p><p class="hint">입찰은 4년 총액 기준입니다. 낙찰되면 총액의 40%를 계약금으로 재정에서 바로 지급하고, 나머지는 4년간 연봉으로 나눠 냅니다. 현재 재정 ${S.money}억 · 샐러리캡 여유 ${r1(CAP-payroll())}억</p>`,
+  body:intro+`<div class="perf"><span class="pg pg${GCLS[g]}">${g}</span><div><b>FA ${g}등급 · 시작 입찰가 4년 총액 ${base}억</b><br><span class="hint">${esc(compTxt)}</span></div></div>${p.fit?'<p class="fit">구단의 부족한 포지션에 잘 맞는 선수입니다 — 스카우트 추천</p>':''}${p.st?`<p class="hint">직전 시즌: ${statLine(p)}</p>`:''}<p class="hint">${p.age}세 · ${p.hand} · ${p.type}${p.franchise?' · 프랜차이즈 선수':''}</p><p class="warn">${p.star?'*스타성과 실력 모두 갖춘 선수로 시장에서 인기가 많아 오버페이가 예상됩니다.':'*꾸준한 활약으로 여러 구단이 관심을 보이고 있습니다.'}</p><p class="hint">입찰은 4년 총액 기준입니다. 예) 100억 계약 = 지금 계약금 40억 지급 + 매 시즌 연봉 15억 × 4년. 그래서 보유 재정이 총액보다 적어도 계약금만 있으면 계약할 수 있지만, 이후 매년 수지가 그만큼 나빠집니다.<br>보유 재정 ${S.money}억 · 예상 연간 수지 ${sgn(projBal())}억 · 샐러리캡 여유 ${r1(CAP-payroll())}억</p>`,
   acts:[{label:'모기업에 강력히 요청',sub:'경쟁 구단 기세 꺾기 + 모기업이 계약금 절반 지원 · 모기업 신뢰 -5',disabled:S.off.strongUsed||rej,reason:why,on:()=>auction(kind,p,true,base)},
    {label:'계약서 제시',sub:`시작가 ${base}억으로 경쟁 입찰에 참여한다`,on:()=>auction(kind,p,false,base)},
    {label:'계약서 미제시',sub:kind==='fa_in'?'선수를 떠나보낸다':'이번 시장은 지켜본다',kind:'ghost',confirm:kind==='fa_in',on:()=>faFinish(kind,p,'none')}]});
@@ -874,13 +875,13 @@ async function auction(kind,p,strong,base){
  const hm=rivals.find(r=>r.home);
  const view=(busy)=>`<div class="auc"><div class="aucTop"><div><span class="lbl">넘어야 할 금액 (4년 총액)</span><b class="num big2">${st.price}<small>억</small></b></div><div class="lead">${st.leader?(st.leader==='me'?'<span class="me">우리 구단 선두</span>':chip(st.leader)+' 선두'):'입찰 대기'}</div></div>
   ${core?`<p class="loyal">모구단 ${esc(T(home).short)}의 제시액 × 1.2를 넘겨야 이적할 수 있습니다${st.leader===home?` — 현재 ${raw(hm,st.price)}억 × 1.2 = ${st.price}억`:''}</p>`:''}${loyalOwn?'<p class="loyal">충성심: 다른 구단은 우리 제시액보다 20% 더 불러야 데려갈 수 있습니다. 표시 금액은 충성심을 반영한 값입니다.</p>':''}
-  <div class="aucMeta"><span>FA ${g}등급</span><span>재정 ${S.money}억</span><span>캡 여유 ${r1(CAP-payroll())}억</span></div>
+  <div class="aucMeta"><span>FA ${g}등급</span><span>보유 재정 ${S.money}억</span><span>예상 연간 수지 ${sgn(projBal())}억</span><span>캡 여유 ${r1(CAP-payroll())}억</span></div>
   ${busy?'<div class="spin" role="status" aria-label="다른 구단 검토 중"></div>':''}<ul class="alog">${st.log.slice(0,6).map((l,i)=>`<li class="${i?'':'new'}">${esc(l)}</li>`).join('')}</ul></div>`;
  let first=!st.leader;
  while(true){
   const incs=first?[0,...steps.slice(0,2)]:steps;
   const v=await waitAct({tag:strong?'FA 경매 · 모기업 지원':'FA 경매',title:`${p.name} 영입 경쟁`,body:view(false),acts:[
-   ...incs.map((i,k)=>{const np=st.price+i,b=bonus(np);return{label:i?`${np}억 입찰 (+${i})`:`시작가 ${np}억 입찰`,sub:`계약금 ${b}억 즉시 지급 · 연봉 ${sal(np)}억 × 4년`,disabled:b>S.money,reason:`재정 부족 — 계약금 ${b}억 필요`,kind:k===1?'primary':'',v:i}}),
+   ...incs.map((i,k)=>{const np=st.price+i,b=bonus(np);return{label:i?`${np}억 입찰 (+${i})`:`시작가 ${np}억 입찰`,sub:`계약금 ${b}억 지급 후 남는 재정 ${r1(S.money-b)}억 · 연봉 ${sal(np)}억 × 4년 · 연간 수지 ${sgn(projBal())} → ${sgn(projBal(own?sal(np)-p.salary:sal(np)))}억`,disabled:b>S.money,reason:`재정 부족 — 계약금 ${b}억 필요`,kind:k===1?'primary':'',v:i}}),
    {label:'입찰 포기',sub:own?'선수를 다른 구단에 내준다':core?'선수는 모구단에 남는다':'이번 영입은 접는다',kind:'ghost',v:'quit'}]});
   if(v==='quit')return faFinish(kind,p,'lost',st);
   first=false;st.price+=v;st.leader='me';st.log.unshift(`우리 구단 ${st.price}억 입찰`);
