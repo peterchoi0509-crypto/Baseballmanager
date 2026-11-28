@@ -493,7 +493,7 @@ function offHTML(){
  for(const k of['fa_b','fa_p'])if(t[k]){const q=t[k].player;h+=card(k,`외부 FA · ${q.role}`,`${esc(q.name)} (${q.pos} · 능력 ${q.ovr} · FA ${faGrade(q)}등급)${q.fit?' — 구단의 약점을 메울 적임자':''}`,false)}
  if(t.fa_out)h+=card('fa_out','FA 시장',`최대어 ${esc(t.fa_out.player.name)} 선수가 시장에 나왔습니다.`,false);
  if(t.foreign)h+=card('foreign','외국인 선수 계약',`${S.roster.filter(p=>p.foreign).map(p=>esc(p.name)+'('+(p.perf||'-')+')').join(', ')||'외국인 선수 없음'} — 재계약 또는 새 외국인 선수 영입`,true);
- h+=card('draft','신인 드래프트',`1라운드 후보 13명 · 우리 순번 ${o.myPick}번`,true);
+ h+=card('draft',t.draft.gold?'신인 드래프트 — 황금세대':'신인 드래프트',`${t.draft.gold?'★ 전원 잠재력 A~S급 · ':''}1라운드 후보 13명 · 우리 순번 ${o.myPick}번`,true);
  h+=card('camp','전지훈련',`이번 비시즌 후보지: ${t.camp.opts.filter(x=>x.ok).map(x=>x.name).join(', ')}`,true);
  if(t.love)h+=card('love','감독 러브콜',`${esc(T(t.love.id).name)}에서 연락이 왔습니다.`,false);
  h+=`</div></div>`;
@@ -897,11 +897,11 @@ function contractScreen(fired){
 
 /* ---------- offseason ---------- */
 const REG=['서울','부산','대구','광주','인천','대전','수원','창원','경기','강원','전북','충남','제주'];
-function genCands(){
- const gr=['S','S','A','A','A','A','A','B','B','B','B','B','B'].sort(()=>Math.random()-.5);
+function genCands(gold){
+ const gr=(gold?['S','S','S','S','S','A','A','A','A','A','A','A','A']:['S','S','A','A','A','A','A','B','B','B','B','B','B']).sort(()=>Math.random()-.5);
  return gr.map(g=>{const role=chance(.5)?'타자':'투수',bat=role==='타자';
-  const pot=g==='S'?(chance(.12)?ri(62,70):ri(78,94)):g==='A'?(chance(.1)?ri(60,68):ri(70,86)):(chance(.15)?ri(84,90):ri(60,76));
-  const ovr=g==='S'?ri(52,58):g==='A'?ri(48,55):ri(44,52);
+  const pot=gold?(g==='S'?ri(86,97):ri(78,90)):g==='S'?(chance(.12)?ri(62,70):ri(78,94)):g==='A'?(chance(.1)?ri(60,68):ri(70,86)):(chance(.15)?ri(84,90):ri(60,76));
+  const ovr=(g==='S'?ri(52,58):g==='A'?ri(48,55):ri(44,52))+(gold?2:0);
   return{name:genName(),region:pick(REG),role,pos:bat?pick(['내야수','외야수','포수']):pick(['선발','불펜']),hand:bat?pick(['우투우타','우투좌타','좌투좌타','우투양타']):pick(['우투우타','좌투좌타']),type:bat?pick(['교타자','밸런스','강타자']):pick(['파워피처','기교파','밸런스']),grade:g,ovr,pot,age:ri(18,22),by:null}});
 }
 function startOffseason(){
@@ -934,7 +934,8 @@ function startOffseason(){
  const opts=[{id:'jeju',name:'제주도',ok:true,cost:3},{id:'asia',name:asiaName,ok:chance(.45+S.trust/250)&&S.money>5,cost:8},{id:'usa',name:'미국 애리조나',ok:(S.lastRank<=3||S.trust>=65)&&S.money>15&&chance(.65),cost:15}];
  const love=!S.noLove&&S.contractLeft>1&&((S.lastPs==='한국시리즈 우승'&&chance(.4))||(S.rep>=70&&chance(.2)))?{id:pick(TEAMS.filter(t=>t.id!==S.team)).id,done:false}:null;
  S.noLove=false;
- S.off={strongUsed:false,news,order,myPick:order.indexOf(S.team)+1,tasks:{awards:{done:!S.history.length},mil:{done:false,req:!!(milSel.length||milForce.length),sel:milSel,force:milForce,ev:milEv},foreign:{done:!S.roster.some(p=>p.foreign),handled:[]},fa_in:fa?{pid:fa.id,snap:{name:fa.name},done:false}:null,fa_b:{player:exB,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_p:{player:exP,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_c:faC,draft:{cands:genCands(),done:false},camp:{opts,done:false},love}};
+ const gold=chance(.12);if(gold)news.push('스카우트들 "올해 드래프트는 황금세대" — 전원 A급 이상 평가');
+ S.off={strongUsed:false,news,order,myPick:order.indexOf(S.team)+1,tasks:{awards:{done:!S.history.length},mil:{done:false,req:!!(milSel.length||milForce.length),sel:milSel,force:milForce,ev:milEv},foreign:{done:!S.roster.some(p=>p.foreign),handled:[]},fa_in:fa?{pid:fa.id,snap:{name:fa.name},done:false}:null,fa_b:{player:exB,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_p:{player:exP,from:pick(TEAMS.filter(t=>t.id!==S.team)).short,done:false},fa_c:faC,draft:{gold,cands:genCands(gold),done:false},camp:{opts,done:false},love}};
  const vol=S.roster.filter(p=>p.mil==='pending'&&!p.natTeam&&p.age>=21);S.off.tasks.mil.done=!S.off.tasks.mil.req&&!vol.length;
  save();show('sGame');goTab('pSeason');render();
  if(!S.off.tasks.awards.done)setTimeout(awardsModal,300);
@@ -1062,7 +1063,7 @@ function candHTML(cs,sel,myTurn){return cs.map((c,i)=>`<button class="cand ${c.b
 async function draftModal(){
  const d=S.off.tasks.draft,cs=d.cands,order=S.off.order;
  const ordHTML=k=>`<div class="order" aria-label="지명 순서">${order.map((id,i)=>`<span class="${i===k?'now':''} ${id===S.team?'me':''}">${i+1}. ${esc(T(id).short)}</span>`).join('')}</div>`;
- const intro=await waitAct({tag:'신인 드래프트',title:'1라운드 후보 13명',body:`<p class="hint">직전 시즌 순위의 역순(10위 → 1위)으로 지명합니다. 우리 순번은 <b>${S.off.myPick}번</b>. 현장평가는 참고일 뿐, 진짜 잠재력은 몇 년 뒤에 드러납니다.</p>${ordHTML(-1)}<div class="cands">${candHTML(cs,-1,false)}</div>`,closable:true,onClose:render,acts:[{label:'드래프트 시작',kind:'primary',v:1}]});
+ const intro=await waitAct({tag:d.gold?'신인 드래프트 · 황금세대':'신인 드래프트',title:d.gold?'황금세대 드래프트!':'1라운드 후보 13명',body:`${d.gold?'<p class="fit">10년에 한 번 나올까 말까 한 황금세대입니다. 후보 13명 전원이 잠재력 A~S급이고, 실패작이 없습니다.</p>':''}<p class="hint">직전 시즌 순위의 역순(10위 → 1위)으로 지명합니다. 우리 순번은 <b>${S.off.myPick}번</b>. 현장평가는 참고일 뿐, 진짜 잠재력은 몇 년 뒤에 드러납니다.</p>${ordHTML(-1)}<div class="cands">${candHTML(cs,-1,false)}</div>`,closable:true,onClose:render,acts:[{label:'드래프트 시작',kind:'primary',v:1}]});
  if(!intro)return;
  for(let k=0;k<order.length;k++){
   const id=order[k];
